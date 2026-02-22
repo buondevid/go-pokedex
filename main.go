@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"time"
+	"math/rand"
 
 	"go-pokedex/internal/pokeapi"
 	"go-pokedex/internal/pokecache"
@@ -16,11 +17,13 @@ type config struct {
 	Next     *string
 	Previous *string
 	Cache    *pokecache.Cache
+	UserPokemons  map[string]pokeapi.Pokemon
 }
 
 func main() {
 	cfg := &config{
 		Cache: pokecache.NewCache(5 * time.Minute),
+		UserPokemons: make(map[string]pokeapi.Pokemon),
 	}
 	scanner := bufio.NewScanner(os.Stdin)
 	for {
@@ -43,6 +46,10 @@ func main() {
 			cmdMap(cfg, args)
 		case "mapb":
 			cmdMapB(cfg, args)
+		case "explore":
+			cmdExplore(cfg, args)
+		case "catch":
+			cmdCatch(cfg, args)
 		default:
 			fmt.Printf("Unknown command: %s\n", command)
 		}
@@ -56,6 +63,7 @@ func cmdHelp(cfg *config, args []string) {
 	fmt.Println("  exit   - exit the program")
 	fmt.Println("  map    - list next 20 location areas")
 	fmt.Println("  mapb   - list previous 20 location areas")
+	fmt.Println("  explore <area> - list Pokemon in a location area")
 }
 
 func cmdExit(cfg *config, args []string) {
@@ -95,5 +103,47 @@ func cmdMapB(cfg *config, args []string) {
 	cfg.Previous = resp.Previous
 	for _, r := range resp.Results {
 		fmt.Println(r.Name)
+	}
+}
+
+func cmdExplore(cfg *config, args []string) {
+	if len(args) < 1 {
+		fmt.Println("Usage: explore <area_name>")
+		return
+	}
+	areaName := args[0]
+	fmt.Printf("Exploring %s...\n", areaName)
+	resp, err := pokeapi.FetchLocationAreaDetail(cfg.Cache, areaName)
+	if err != nil {
+		fmt.Println("Error:", err)
+		return
+	}
+	fmt.Println("Found Pokemon:")
+	for _, enc := range resp.PokemonEncounters {
+		fmt.Printf(" - %s\n", enc.Pokemon.Name)
+	}
+}
+
+func cmdCatch(cfg *config, args []string) {
+	if len(args) < 1 {
+		fmt.Println("Usage: catch <pokemon>")
+		return
+	}
+	pokemon := args[0]
+	fmt.Printf("Throwing a Pokeball at %s...\n", pokemon)
+	resp, err := pokeapi.CatchPokemon(cfg.Cache, pokemon)
+	if err != nil {
+		fmt.Println("Error:", err)
+		return
+	}
+
+	baseExp := resp.BaseExperience
+	accuracy := baseExp - rand.Intn(baseExp)
+	if accuracy < 15 {
+			fmt.Printf("%s was caught!\n", pokemon)
+			cfg.UserPokemons[resp.Name] = pokeapi.Pokemon{
+				Name: resp.Name,
+				BaseExperience: resp.BaseExperience,
+			}
 	}
 }
