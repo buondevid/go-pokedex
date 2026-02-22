@@ -4,19 +4,24 @@ import (
 	"bufio"
 	"fmt"
 	"os"
+	"time"
 
 	"go-pokedex/internal/pokeapi"
+	"go-pokedex/internal/pokecache"
 	"go-pokedex/repl"
 )
 
-// config holds pagination state for location-area requests.
+// config holds pagination state and shared resources for location-area requests.
 type config struct {
 	Next     *string
 	Previous *string
+	Cache    *pokecache.Cache
 }
 
 func main() {
-	cfg := &config{}
+	cfg := &config{
+		Cache: pokecache.NewCache(5 * time.Minute),
+	}
 	scanner := bufio.NewScanner(os.Stdin)
 	for {
 		fmt.Print("Pokedex > ")
@@ -64,7 +69,7 @@ func cmdMap(cfg *config, args []string) {
 	} else {
 		url = pokeapi.BaseURL + "/location-area/?limit=20"
 	}
-	resp, err := pokeapi.FetchLocationAreas(url)
+	resp, err := pokeapi.FetchLocationAreas(cfg.Cache, url)
 	if err != nil {
 		fmt.Println("Error:", err)
 		return
@@ -81,7 +86,7 @@ func cmdMapB(cfg *config, args []string) {
 		fmt.Println("You're on the first page")
 		return
 	}
-	resp, err := pokeapi.FetchLocationAreas(*cfg.Previous)
+	resp, err := pokeapi.FetchLocationAreas(cfg.Cache, *cfg.Previous)
 	if err != nil {
 		fmt.Println("Error:", err)
 		return

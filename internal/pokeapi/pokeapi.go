@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+
+	"go-pokedex/internal/pokecache"
 )
 
 const BaseURL = "https://pokeapi.co/api/v2"
@@ -24,11 +26,21 @@ type LocationAreaResponse struct {
 }
 
 // FetchLocationAreas GETs the given URL (e.g. location-area list) and returns
-// the list response. Use empty string for the first page.
-func FetchLocationAreas(url string) (LocationAreaResponse, error) {
+// the list response. Use empty string for the first page. If cache is non-nil,
+// responses are read from and written to the cache keyed by URL.
+func FetchLocationAreas(cache *pokecache.Cache, url string) (LocationAreaResponse, error) {
 	var out LocationAreaResponse
 	if url == "" {
 		url = BaseURL + "/location-area/?limit=20"
+	}
+	var body []byte
+	if cache != nil {
+		if b, ok := cache.Get(url); ok {
+			if err := json.Unmarshal(b, &out); err != nil {
+				return out, fmt.Errorf("decode cached json: %w", err)
+			}
+			return out, nil
+		}
 	}
 	resp, err := http.Get(url)
 	if err != nil {
@@ -39,9 +51,12 @@ func FetchLocationAreas(url string) (LocationAreaResponse, error) {
 		body, _ := io.ReadAll(resp.Body)
 		return out, fmt.Errorf("status %d: %s", resp.StatusCode, body)
 	}
-	body, err := io.ReadAll(resp.Body)
+	body, err = io.ReadAll(resp.Body)
 	if err != nil {
 		return out, fmt.Errorf("read body: %w", err)
+	}
+	if cache != nil {
+		cache.Add(url, body)
 	}
 	if err := json.Unmarshal(body, &out); err != nil {
 		return out, fmt.Errorf("decode json: %w", err)
