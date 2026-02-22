@@ -3,9 +3,10 @@ package main
 import (
 	"bufio"
 	"fmt"
-	"os"
-	"time"
 	"math/rand"
+	"os"
+	"strings"
+	"time"
 
 	"go-pokedex/internal/pokeapi"
 	"go-pokedex/internal/pokecache"
@@ -14,15 +15,15 @@ import (
 
 // config holds pagination state and shared resources for location-area requests.
 type config struct {
-	Next     *string
-	Previous *string
-	Cache    *pokecache.Cache
-	UserPokemons  map[string]pokeapi.Pokemon
+	Next         *string
+	Previous     *string
+	Cache        *pokecache.Cache
+	UserPokemons map[string]pokeapi.Pokemon
 }
 
 func main() {
 	cfg := &config{
-		Cache: pokecache.NewCache(5 * time.Minute),
+		Cache:        pokecache.NewCache(5 * time.Minute),
 		UserPokemons: make(map[string]pokeapi.Pokemon),
 	}
 	scanner := bufio.NewScanner(os.Stdin)
@@ -50,6 +51,8 @@ func main() {
 			cmdExplore(cfg, args)
 		case "catch":
 			cmdCatch(cfg, args)
+		case "inspect":
+			cmdInspect(cfg, args)
 		default:
 			fmt.Printf("Unknown command: %s\n", command)
 		}
@@ -140,10 +143,32 @@ func cmdCatch(cfg *config, args []string) {
 	baseExp := resp.BaseExperience
 	accuracy := baseExp - rand.Intn(baseExp)
 	if accuracy < 15 {
-			fmt.Printf("%s was caught!\n", pokemon)
-			cfg.UserPokemons[resp.Name] = pokeapi.Pokemon{
-				Name: resp.Name,
-				BaseExperience: resp.BaseExperience,
-			}
+		fmt.Printf("%s was caught!\n", pokemon)
+		cfg.UserPokemons[strings.ToLower(resp.Name)] = resp
+	}
+}
+
+func cmdInspect(cfg *config, args []string) {
+	if len(args) < 1 {
+		fmt.Println("Usage: inspect <pokemon>")
+		return
+	}
+	pokemon := strings.ToLower(args[0])
+	e, ok := cfg.UserPokemons[pokemon]
+	if !ok {
+		fmt.Println("you have not caught that pokemon")
+		return
+	}
+
+	fmt.Printf("Name: %s\n", e.Name)
+	fmt.Printf("Height: %d\n", e.Height)
+	fmt.Printf("Weight: %d\n", e.Weight)
+	fmt.Println("Stats:")
+	for _, s := range e.Stats {
+		fmt.Printf("  -%s: %d\n", s.Stat.Name, s.BaseStat)
+	}
+	fmt.Println("Types:")
+	for _, t := range e.Types {
+		fmt.Printf("  - %s\n", t.Type.Name)
 	}
 }
