@@ -15,6 +15,7 @@ coverage.txt
 
 # Compiled binary
 /go-pokedex
+repl.log
 
 # Dependency directories (remove the comment below to include it)
 # vendor/

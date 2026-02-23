@@ -80,6 +80,7 @@ func cmdHelp(cfg *config, args []string) {
 }
 
 func cmdExit(cfg *config, args []string) {
+	fmt.Println("Closing the Pokedex... Goodbye!")
 	os.Exit(0)
 }
 
