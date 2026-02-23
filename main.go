@@ -29,7 +29,12 @@ func main() {
 	scanner := bufio.NewScanner(os.Stdin)
 	for {
 		fmt.Print("Pokedex > ")
-		scanner.Scan()
+		if !scanner.Scan() {
+			if err := scanner.Err(); err != nil {
+				fmt.Fprintf(os.Stderr, "Error reading input: %v\n", err)
+			}
+			break // EOF or error
+		}
 		input := scanner.Text()
 		fields := repl.CleanInput(input)
 		if len(fields) == 0 {
@@ -53,6 +58,8 @@ func main() {
 			cmdCatch(cfg, args)
 		case "inspect":
 			cmdInspect(cfg, args)
+		case "pokedex":
+			cmdPokedex(cfg)
 		default:
 			fmt.Printf("Unknown command: %s\n", command)
 		}
@@ -62,11 +69,14 @@ func main() {
 func cmdHelp(cfg *config, args []string) {
 	fmt.Println("Welcome to the Pokedex!")
 	fmt.Println("Usage:")
-	fmt.Println("  help   - show this help")
-	fmt.Println("  exit   - exit the program")
-	fmt.Println("  map    - list next 20 location areas")
-	fmt.Println("  mapb   - list previous 20 location areas")
-	fmt.Println("  explore <area> - list Pokemon in a location area")
+	fmt.Println("  help              - show this help message")
+	fmt.Println("  exit              - exit the Pokedex")
+	fmt.Println("  map               - list next 20 location areas")
+	fmt.Println("  mapb              - list previous 20 location areas")
+	fmt.Println("  explore <area>    - list Pokemon in a location area")
+	fmt.Println("  catch <pokemon>  - try to catch a Pokemon")
+	fmt.Println("  inspect <pokemon> - view details of a caught Pokemon")
+	fmt.Println("  pokedex          - list all caught Pokemon")
 }
 
 func cmdExit(cfg *config, args []string) {
@@ -141,10 +151,12 @@ func cmdCatch(cfg *config, args []string) {
 	}
 
 	baseExp := resp.BaseExperience
-	accuracy := baseExp - rand.Intn(baseExp)
-	if accuracy < 15 {
+	catchThreshold := 40 + rand.Intn(30) // Random threshold between 40-70 for variety
+	if baseExp-rand.Intn(baseExp) < catchThreshold {
 		fmt.Printf("%s was caught!\n", pokemon)
 		cfg.UserPokemons[strings.ToLower(resp.Name)] = resp
+	} else {
+		fmt.Printf("%s escaped!\n", pokemon)
 	}
 }
 
@@ -170,5 +182,17 @@ func cmdInspect(cfg *config, args []string) {
 	fmt.Println("Types:")
 	for _, t := range e.Types {
 		fmt.Printf("  - %s\n", t.Type.Name)
+	}
+}
+
+func cmdPokedex(cfg *config) {
+	if len(cfg.UserPokemons) == 0 {
+		fmt.Println("You haven't caught any pokemon yet!")
+		return
+	}
+
+	fmt.Println("Your Pokedex:")
+	for p := range cfg.UserPokemons {
+		fmt.Println("  - " + p)
 	}
 }

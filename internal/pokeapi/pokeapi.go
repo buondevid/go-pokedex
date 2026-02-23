@@ -53,6 +53,33 @@ type LocationAreaDetailResponse struct {
 	} `json:"pokemon_encounters"`
 }
 
+// fetchWithCache performs an HTTP GET with optional caching. It checks the cache first,
+// and if not found, makes the request, caches the response body, and returns it.
+func fetchWithCache(cache *pokecache.Cache, url string) ([]byte, error) {
+	if cache != nil {
+		if body, ok := cache.Get(url); ok {
+			return body, nil
+		}
+	}
+	resp, err := http.Get(url)
+	if err != nil {
+		return nil, fmt.Errorf("request: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(resp.Body)
+		return nil, fmt.Errorf("status %d: %s", resp.StatusCode, body)
+	}
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("read body: %w", err)
+	}
+	if cache != nil {
+		cache.Add(url, body)
+	}
+	return body, nil
+}
+
 // FetchLocationAreas GETs the given URL (e.g. location-area list) and returns
 // the list response. Use empty string for the first page. If cache is non-nil,
 // responses are read from and written to the cache keyed by URL.
@@ -61,30 +88,9 @@ func FetchLocationAreas(cache *pokecache.Cache, url string) (LocationAreaRespons
 	if url == "" {
 		url = BaseURL + "/location-area/?limit=20"
 	}
-	var body []byte
-	if cache != nil {
-		if b, ok := cache.Get(url); ok {
-			if err := json.Unmarshal(b, &out); err != nil {
-				return out, fmt.Errorf("decode cached json: %w", err)
-			}
-			return out, nil
-		}
-	}
-	resp, err := http.Get(url)
+	body, err := fetchWithCache(cache, url)
 	if err != nil {
-		return out, fmt.Errorf("request: %w", err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return out, fmt.Errorf("status %d: %s", resp.StatusCode, body)
-	}
-	body, err = io.ReadAll(resp.Body)
-	if err != nil {
-		return out, fmt.Errorf("read body: %w", err)
-	}
-	if cache != nil {
-		cache.Add(url, body)
+		return out, err
 	}
 	if err := json.Unmarshal(body, &out); err != nil {
 		return out, fmt.Errorf("decode json: %w", err)
@@ -97,30 +103,9 @@ func FetchLocationAreas(cache *pokecache.Cache, url string) (LocationAreaRespons
 func FetchLocationAreaDetail(cache *pokecache.Cache, areaName string) (LocationAreaDetailResponse, error) {
 	var out LocationAreaDetailResponse
 	url := BaseURL + "/location-area/" + areaName
-	var body []byte
-	if cache != nil {
-		if b, ok := cache.Get(url); ok {
-			if err := json.Unmarshal(b, &out); err != nil {
-				return out, fmt.Errorf("decode cached json: %w", err)
-			}
-			return out, nil
-		}
-	}
-	resp, err := http.Get(url)
+	body, err := fetchWithCache(cache, url)
 	if err != nil {
-		return out, fmt.Errorf("request: %w", err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return out, fmt.Errorf("status %d: %s", resp.StatusCode, body)
-	}
-	body, err = io.ReadAll(resp.Body)
-	if err != nil {
-		return out, fmt.Errorf("read body: %w", err)
-	}
-	if cache != nil {
-		cache.Add(url, body)
+		return out, err
 	}
 	if err := json.Unmarshal(body, &out); err != nil {
 		return out, fmt.Errorf("decode json: %w", err)
@@ -128,33 +113,13 @@ func FetchLocationAreaDetail(cache *pokecache.Cache, areaName string) (LocationA
 	return out, nil
 }
 
+// CatchPokemon GETs the Pokemon by name and returns its data. Uses cache when non-nil.
 func CatchPokemon(cache *pokecache.Cache, pokemon string) (Pokemon, error) {
 	var out Pokemon
 	url := BaseURL + "/pokemon/" + pokemon
-	var body []byte
-	if cache != nil {
-		if b, ok := cache.Get(url); ok {
-			if err := json.Unmarshal(b, &out); err != nil {
-				return out, fmt.Errorf("decode cached json: %w", err)
-			}
-			return out, nil
-		}
-	}
-	resp, err := http.Get(url)
+	body, err := fetchWithCache(cache, url)
 	if err != nil {
-		return out, fmt.Errorf("request: %w", err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return out, fmt.Errorf("status %d: %s", resp.StatusCode, body)
-	}
-	body, err = io.ReadAll(resp.Body)
-	if err != nil {
-		return out, fmt.Errorf("read body: %w", err)
-	}
-	if cache != nil {
-		cache.Add(url, body)
+		return out, err
 	}
 	if err := json.Unmarshal(body, &out); err != nil {
 		return out, fmt.Errorf("decode json: %w", err)
